@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#02040a" />
+  <title>JARVIS AR</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Share+Tech+Mono&display=swap');
+
+    :root {
+      --cyan: #00f0ff;
+      --green: #00ff9d;
+      --red: #ff2a6d;
+      --purple: #c084fc;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: #000;
+      font-family: 'Orbitron', sans-serif;
+      color: var(--cyan);
+      position: fixed;
+    }
+
+    #app { position: relative; width: 100%; height: 100%; }
+
+    #camera {
+      position: absolute;
+      inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      z-index: 1;
+      transform: scaleX(-1);
+    }
+
+    #canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%; height: 100%;
+      z-index: 2;
+      pointer-events: none;
+      transform: scaleX(-1);
+    }
+
+    #appsLayer {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .app-icon {
+      position: absolute;
+      width: 76px;
+      height: 76px;
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      border: 2px solid rgba(255,255,255,0.35);
+      transition: transform 0.15s, box-shadow 0.15s;
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+    }
+
+    .app-icon .name {
+      font-size: 9px;
+      letter-spacing: 1px;
+      margin-top: 3px;
+      font-weight: 700;
+      text-shadow: 0 1px 4px #000;
+    }
+
+    .app-icon.youtube {
+      background: linear-gradient(145deg, #ff2222, #cc0000);
+      color: #fff;
+      box-shadow: 0 0 28px rgba(255,0,0,0.55);
+    }
+
+    .app-icon.google {
+      background: linear-gradient(145deg, #4285f4, #1a73e8);
+      color: #fff;
+      box-shadow: 0 0 28px rgba(66,133,244,0.55);
+    }
+
+    .app-icon.grabbed {
+      transform: scale(1.18);
+      box-shadow: 0 0 45px rgba(0,255,157,0.8);
+      border-color: var(--green);
+      z-index: 50;
+    }
+
+    .app-icon.hover {
+      transform: scale(1.1);
+      border-color: #fff;
+    }
+
+    /* نوافذ التطبيقات */
+    .app-window {
+      position: absolute;
+      width: 90%;
+      max-width: 400px;
+      height: 58%;
+      max-height: 520px;
+      left: 50%;
+      top: 48%;
+      transform: translate(-50%, -50%);
+      background: rgba(5, 12, 28, 0.94);
+      border: 1px solid rgba(0, 240, 255, 0.55);
+      border-radius: 18px;
+      z-index: 40;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 0 60px rgba(0, 240, 255, 0.3);
+      backdrop-filter: blur(22px);
+    }
+
+    .app-window.open {
+      display: flex;
+      animation: openWin 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes openWin {
+      from { opacity: 0; transform: translate(-50%, -50%) scale(0.65); }
+      to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+
+    .app-window .win-header {
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(0, 240, 255, 0.2);
+      font-size: 13px;
+      letter-spacing: 2px;
+    }
+
+    .app-window .win-close {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: rgba(255,42,109,0.25);
+      border: 1px solid var(--red);
+      color: var(--red);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      pointer-events: auto;
+    }
+
+    .app-window .win-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .app-window .win-body .big-icon {
+      font-size: 70px;
+      margin-bottom: 18px;
+      filter: drop-shadow(0 0 22px currentColor);
+    }
+
+    .app-window .win-body h3 {
+      font-size: 1.4rem;
+      letter-spacing: 4px;
+      margin-bottom: 10px;
+    }
+
+    .app-window .win-body p {
+      font-size: 0.78rem;
+      opacity: 0.6;
+      line-height: 1.7;
+      max-width: 280px;
+    }
+
+    /* مؤشر اليد */
+    #cursor {
+      position: absolute;
+      width: 44px; height: 44px;
+      border: 2px solid var(--cyan);
+      border-radius: 50%;
+      z-index: 60;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      display: none;
+      box-shadow: 0 0 22px rgba(0,240,255,0.65);
+      transition: width 0.12s, height 0.12s, border-color 0.12s, background 0.12s;
+    }
+
+    #cursor::after {
+      content: "";
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 8px; height: 8px;
+      background: var(--cyan);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    #cursor.pinch {
+      width: 26px; height: 26px;
+      border-color: var(--green);
+      background: rgba(0,255,157,0.3);
+      box-shadow: 0 0 30px rgba(0,255,157,0.85);
+    }
+    #cursor.pinch::after { background: var(--green); }
+
+    #cursor.fist {
+      width: 52px; height: 52px;
+      border-color: var(--red);
+      box-shadow: 0 0 32px rgba(255,42,109,0.75);
+    }
+
+    #cursor.open {
+      border-color: #fff;
+      width: 50px; height: 50px;
+      box-shadow: 0 0 25px rgba(255,255,255,0.5);
+    }
+
+    /* واجهة */
+    .ui-top {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      z-index: 30;
+      padding: 12px 14px;
+      padding-top: max(12px, env(safe-area-inset-top));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+    }
+
+    .badge {
+      background: rgba(0,0,0,0.6);
+      border: 1px solid rgba(0,240,255,0.25);
+      padding: 7px 13px;
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      backdrop-filter: blur(10px);
+      border-radius: 5px;
+    }
+
+    .badge .ok { color: var(--green); }
+    .badge .warn { color: #ffaa00; }
+
+    .ui-bottom {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      z-index: 30;
+      padding: 14px;
+      padding-bottom: max(16px, env(safe-area-inset-bottom));
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .hint {
+      background: rgba(0,0,0,0.65);
+      border: 1px solid rgba(0,240,255,0.2);
+      padding: 11px 18px;
+      font-size: 11px;
+      letter-spacing: 1px;
+      line-height: 1.65;
+      backdrop-filter: blur(10px);
+      display: inline-block;
+      border-radius: 8px;
+      max-width: 95%;
+    }
+
+    /* شاشة البداية */
+    #startScreen {
+      position: absolute;
+      inset: 0;
+      z-index: 100;
+      background: linear-gradient(180deg, #02040a 0%, #0a1525 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    #startScreen h1 {
+      font-size: 2rem;
+      letter-spacing: 10px;
+      margin-bottom: 6px;
+      text-shadow: 0 0 35px rgba(0,240,255,0.55);
+    }
+
+    #startScreen .sub {
+      font-size: 0.72rem;
+      letter-spacing: 4px;
+      opacity: 0.5;
+      margin-bottom: 26px;
+    }
+
+    .steps {
+      text-align: right;
+      background: rgba(0,30,50,0.45);
+      border: 1px solid rgba(0,240,255,0.18);
+      padding: 16px 18px;
+      margin-bottom: 28px;
+      font-size: 0.78rem;
+      line-height: 1.95;
+      max-width: 350px;
+      width: 100%;
+      border-radius: 10px;
+    }
+
+    #startBtn {
+      background: transparent;
+      border: 1.5px solid var(--cyan);
+      color: var(--cyan);
+      padding: 16px 42px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.9rem;
+      letter-spacing: 3px;
+      cursor: pointer;
+      box-shadow: 0 0 28px rgba(0,240,255,0.18);
+      border-radius: 6px;
+    }
+
+    #startBtn:active { background: rgba(0,240,255,0.12); }
+    #startBtn:disabled { opacity: 0.4; }
+
+    #placeChairBtn {
+      position: absolute;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 35;
+      background: rgba(0,0,0,0.75);
+      border: 1.5px solid var(--cyan);
+      color: var(--cyan);
+      padding: 14px 26px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.78rem;
+      letter-spacing: 2px;
+      display: none;
+      backdrop-filter: blur(10px);
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+
+    .chair-marker {
+      position: absolute;
+      width: 130px;
+      height: 90px;
+      border: 2px dashed rgba(255, 60, 60, 0.75);
+      border-radius: 10px;
+      z-index: 8;
+      pointer-events: none;
+      display: none;
+      box-shadow: 0 0 25px rgba(255,50,50,0.35);
+    }
+
+    .chair-marker::after {
+      content: "الكرسي الأحمر";
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      color: #ff6666;
+      white-space: nowrap;
+      font-family: 'Orbitron', sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="startScreen">
+      <h1>JARVIS AR</h1>
+      <div class="sub">ROOM HOLOGRAPHIC APPS</div>
+      <div class="steps">
+        1. اضغط تفعيل واسمح بالكاميرا<br>
+        2. وجّه الموبايل على <b>الكرسي الأحمر</b><br>
+        3. اضغط زر تحديد الكرسي ثم المس مكانه<br>
+        4. التطبيقات تظهر فوق الكرسي<br>
+        5. <b>إيد مفتوحة + قرب</b> = التقاط<br>
+        6. ارفع إيدك → التطبيق يلزق عليها<br>
+        7. <b>قبضة</b> = فتح التطبيق قدامك<br>
+        8. قرب من الكرسي مرة تانية = إسقاط
+      </div>
+      <button id="startBtn">تفعيل النظام</button>
+    </div>
+
+    <video id="camera" playsinline muted autoplay></video>
+    <canvas id="canvas"></canvas>
+
+    <div id="appsLayer"></div>
+    <div class="chair-marker" id="chairMarker"></div>
+    <div id="cursor"></div>
+
+    <div class="app-window" id="winYoutube">
+      <div class="win-header">
+        <span>▶ YOUTUBE</span>
+        <div class="win-close" data-close="winYoutube">✕</div>
+      </div>
+      <div class="win-body">
+        <div class="big-icon" style="color:#ff0000">▶</div>
+        <h3>YOUTUBE</h3>
+        <p>التطبيق مفتوح أمامك في الغرفة وثابت في مكانه.<br><br>اقبض أو اضغط ✕ للإغلاق</p>
+      </div>
+    </div>
+
+    <div class="app-window" id="winGoogle">
+      <div class="win-header">
+        <span>G GOOGLE</span>
+        <div class="win-close" data-close="winGoogle">✕</div>
+      </div>
+      <div class="win-body">
+        <div class="big-icon" style="color:#4285f4">G</div>
+        <h3>GOOGLE</h3>
+        <p>التطبيق مفتوح أمامك في الغرفة وثابت في مكانه.<br><br>اقبض أو اضغط ✕ للإغلاق</p>
+      </div>
+    </div>
+
+    <div class="ui-top">
+      <div class="badge">JARVIS AR</div>
+      <div class="badge">اليد: <span id="handState" class="warn">—</span></div>
+    </div>
+
+    <button id="placeChairBtn">① اضغط هنا ثم المس الكرسي الأحمر</button>
+
+    <div class="ui-bottom">
+      <div class="hint" id="hintText">فعّل النظام أولاً</div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+
+  <script>
+    const startScreen = document.getElementById("startScreen");
+    const startBtn = document.getElementById("startBtn");
+    const video = document.getElementById("camera");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const cursor = document.getElementById("cursor");
+    const appsLayer = document.getElementById("appsLayer");
+    const handState = document.getElementById("handState");
+    const hintText = document.getElementById("hintText");
+    const placeChairBtn = document.getElementById("placeChairBtn");
+    const chairMarker = document.getElementById("chairMarker");
+
+    let hands = null;
+    let smoothX = window.innerWidth / 2;
+    let smoothY = window.innerHeight / 2;
+    const SMOOTH = 0.3;
+
+    let chairPlaced = false;
+    let chairX = 0, chairY = 0;
+    let placingMode = false;
+
+    const appsData = [
+      { id: "youtube", name: "YOUTUBE", emoji: "▶", className: "youtube", windowId: "winYoutube" },
+      { id: "google", name: "GOOGLE", emoji: "G", className: "google", windowId: "winGoogle" }
+    ];
+
+    let appElements = [];
+    let grabbedApp = null;
+    let fistCooldown = 0;
+
+    // ===== تشغيل =====
+    startBtn.addEventListener("click", async () => {
+      startBtn.textContent = "جاري التشغيل...";
+      startBtn.disabled = true;
+
+      try {
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+        } catch (e) {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+        }
+
+        video.srcObject = stream;
+        await video.play();
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        hands = new Hands({
+          locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`
+        });
+        hands.setOptions({
+          maxNumHands: 1,
+          modelComplexity: 1,
+          minDetectionConfidence: 0.55,
+          minTrackingConfidence: 0.5
+        });
+        hands.onResults(onResults);
+
+        async function loop() {
+          if (video.readyState >= 2) {
+            try { await hands.send({ image: video }); } catch (e) {}
+          }
+          requestAnimationFrame(loop);
+        }
+        loop();
+
+        startScreen.style.display = "none";
+        placeChairBtn.style.display = "block";
+        hintText.textContent = "وجّه الكاميرا على الكرسي الأحمر ثم اضغط الزر الأزرق";
+
+      } catch (err) {
+        alert("خطأ في الكاميرا:\n" + err.message + "\n\nتأكد إنك سمحت بالكاميرا من إعدادات المتصفح.");
+        startBtn.textContent = "حاول مرة أخرى";
+        startBtn.disabled = false;
+      }
+    });
+
+    // ===== تحديد الكرسي =====
+    placeChairBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      placingMode = true;
+      placeChairBtn.textContent = "② الآن المس مكان الكرسي على الشاشة";
+      hintText.textContent = "المس الشاشة بالظبط على الكرسي الأحمر";
+    });
+
+    document.getElementById("app").addEventListener("click", (e) => {
+      if (!placingMode) return;
+      if (e.target.closest("#placeChairBtn") || e.target.closest("#startScreen") || e.target.closest(".win-close")) return;
+
+      chairX = e.clientX;
+      chairY = e.clientY;
+      chairPlaced = true;
+      placingMode = false;
+
+      chairMarker.style.display = "block";
+      chairMarker.style.left = (chairX - 65) + "px";
+      chairMarker.style.top = (chairY - 45) + "px";
+
+      placeChairBtn.style.display = "none";
+      spawnApps();
+      hintText.textContent = "ارفع إيدك • اقترب من التطبيق بإيد مفتوحة للالتقاط";
+    });
+
+    function spawnApps() {
+      appsLayer.innerHTML = "";
+      appElements = [];
+
+      appsData.forEach((app, i) => {
+        const el = document.createElement("div");
+        el.className = "app-icon " + app.className;
+        el.innerHTML = `<span>${app.emoji}</span><div class="name">${app.name}</div>`;
+        el.dataset.id = app.id;
+
+        const offsetX = (i - 0.5) * 100;
+        const homeX = chairX + offsetX - 38;
+        const homeY = chairY - 110;
+
+        el.style.left = homeX + "px";
+        el.style.top = homeY + "px";
+
+        appsLayer.appendChild(el);
+        appElements.push({
+          el,
+          id: app.id,
+          windowId: app.windowId,
+          homeX, homeY,
+          x: homeX, y: homeY,
+          grabbed: false
+        });
+      });
+    }
+
+    // ===== اليد =====
+    function onResults(results) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        const lm = results.multiHandLandmarks[0];
+        const index = lm[8];
+        const thumb = lm[4];
+
+        const rawX = (1 - index.x) * window.innerWidth;
+        const rawY = index.y * window.innerHeight;
+
+        smoothX += (rawX - smoothX) * SMOOTH;
+        smoothY += (rawY - smoothY) * SMOOTH;
+
+        cursor.style.display = "block";
+        cursor.style.left = smoothX + "px";
+        cursor.style.top = smoothY + "px";
+
+        const pinchDist = Math.hypot(index.x - thumb.x, index.y - thumb.y);
+        const gesture = detectGesture(lm, pinchDist);
+
+        handState.textContent = gesture;
+        handState.className = (gesture === "مفتوحة") ? "ok" : "warn";
+
+        cursor.className = "";
+        if (gesture === "قرصة") cursor.classList.add("pinch");
+        else if (gesture === "قبضة") cursor.classList.add("fist");
+        else if (gesture === "مفتوحة") cursor.classList.add("open");
+
+        handleInteraction(smoothX, smoothY, gesture);
+      } else {
+        cursor.style.display = "none";
+        handState.textContent = "—";
+        handState.className = "warn";
+      }
+    }
+
+    function detectGesture(lm, pinchDist) {
+      const tips = [8, 12, 16, 20];
+      let folded = 0;
+      tips.forEach(i => {
+        if (Math.hypot(lm[i].x - lm[0].x, lm[i].y - lm[0].y) < 0.18) folded++;
+      });
+      if (folded >= 3) return "قبضة";
+      if (pinchDist < 0.07) return "قرصة";
+      return "مفتوحة";
+    }
+
+    function handleInteraction(x, y, gesture) {
+      const now = Date.now();
+
+      // التقاط
+      if (gesture === "مفتوحة" && !grabbedApp) {
+        for (const app of appElements) {
+          if (app.grabbed) continue;
+          const cx = app.x + 38;
+          const cy = app.y + 38;
+          if (Math.hypot(x - cx, y - cy) < 75) {
+            grabbedApp = app;
+            app.grabbed = true;
+            app.el.classList.add("grabbed");
+            hintText.textContent = "التطبيق ملتصق بإيدك • ارفعها أو اعمل قبضة للفتح";
+            break;
+          }
+        }
+      }
+
+      // ملاصق للإيد
+      if (grabbedApp && (gesture === "مفتوحة" || gesture === "قرصة")) {
+        grabbedApp.x = x - 38;
+        grabbedApp.y = y - 38;
+        grabbedApp.el.style.left = grabbedApp.x + "px";
+        grabbedApp.el.style.top = grabbedApp.y + "px";
+      }
+
+      // قبضة = فتح
+      if (gesture === "قبضة" && grabbedApp && now > fistCooldown) {
+        openApp(grabbedApp);
+        returnAppHome(grabbedApp);
+        grabbedApp = null;
+        fistCooldown = now + 1400;
+      }
+
+      // إسقاط على الكرسي
+      if (grabbedApp && gesture === "مفتوحة") {
+        if (Math.hypot(x - chairX, y - chairY) < 95) {
+          returnAppHome(grabbedApp);
+          grabbedApp = null;
+          hintText.textContent = "تم الإسقاط على الكرسي ✓";
+          setTimeout(() => {
+            hintText.textContent = "ارفع إيدك • اقترب من التطبيق بإيد مفتوحة للالتقاط";
+          }, 1600);
+        }
+      }
+
+      // hover
+      appElements.forEach(app => {
+        if (app.grabbed) return;
+        const dist = Math.hypot(x - (app.x + 38), y - (app.y + 38));
+        app.el.classList.toggle("hover", dist < 75);
+      });
+    }
+
+    function returnAppHome(app) {
+      app.grabbed = false;
+      app.el.classList.remove("grabbed");
+      app.x = app.homeX;
+      app.y = app.homeY;
+      app.el.style.left = app.homeX + "px";
+      app.el.style.top = app.homeY + "px";
+    }
+
+    function openApp(app) {
+      document.querySelectorAll(".app-window").forEach(w => w.classList.remove("open"));
+      const win = document.getElementById(app.windowId);
+      if (win) {
+        win.classList.add("open");
+        hintText.textContent = "التطبيق مفتوح أمامك • اقبض أو ✕ للإغلاق";
+      }
+    }
+
+    document.querySelectorAll(".win-close").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.getElementById(btn.dataset.close).classList.remove("open");
+        hintText.textContent = "ارفع إيدك • اقترب من التطبيق بإيد مفتوحة للالتقاط";
+      });
+    });
+
+    window.addEventListener("resize", () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    });
+  </script>
+</body>
+</html>
